@@ -81,10 +81,14 @@ jobs:
   release:
     needs: build
     runs-on: ubuntu-latest
-    # Branch pushes build artifacts only; Releases from dispatch or version tags
+    # Publish when: manual Run workflow (publish_release), version tag, or push to product branch.
+    # (Earlier: branch pushes only built artifacts — merges skipped release; that looked broken.)
     if: >
       (github.event_name == 'workflow_dispatch' && inputs.publish_release) ||
-      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/'))
+      (github.event_name == 'push' && (
+        startsWith(github.ref, 'refs/tags/') ||
+        github.ref == 'refs/heads/nibble-zero-flipper'
+      ))
     permissions:
       contents: write
     steps:
@@ -104,13 +108,21 @@ jobs:
           SHORT_SHA=$(git rev-parse --short HEAD)
           if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
             TAG="${GITHUB_REF#refs/tags/}"
+            TITLE="Meshcore Zero Flipper ${TAG}"
+          elif [[ "${GITHUB_EVENT_NAME}" == "push" && "${GITHUB_REF}" == "refs/heads/nibble-zero-flipper" ]]; then
+            # Rolling release updated on every product-branch push / merge
+            TAG="meshcore-zero-latest"
+            TITLE="Meshcore Zero Flipper (latest)"
           elif [[ -n "${{ inputs.release_tag }}" ]]; then
             TAG="${{ inputs.release_tag }}"
+            TITLE="Meshcore Zero Flipper ${TAG}"
           else
             TAG="meshcore-zero-$(date -u +%Y%m%d)-${SHORT_SHA}"
+            TITLE="Meshcore Zero Flipper ${TAG}"
           fi
           echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
-          echo "title=Meshcore Zero Flipper ${TAG}" >> "$GITHUB_OUTPUT"
+          echo "title=${TITLE}" >> "$GITHUB_OUTPUT"
+          echo "short_sha=${SHORT_SHA}" >> "$GITHUB_OUTPUT"
           ls -la out
 
       - name: Publish GitHub Release
@@ -124,7 +136,7 @@ jobs:
             - **nibble-zero-flipper-companion-merged.bin** — full flash image (use this for a fresh board)
             - **nibble-zero-flipper-companion.bin** — app-only image
 
-            Built from commit `${{ github.sha }}` on `${{ github.ref_name }}`.
+            Built from commit `${{ github.sha }}` (`${{ steps.meta.outputs.short_sha }}`) on `${{ github.ref_name }}`.
             See `NIBBLE-ZERO-FLIPPER.md` for wiring and BLE PIN notes.
           files: |
             out/nibble-zero-flipper-companion-merged.bin
