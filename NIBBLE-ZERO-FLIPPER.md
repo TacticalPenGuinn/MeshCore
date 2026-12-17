@@ -25,9 +25,12 @@ Workflow: `.github/workflows/build-nibble-zero-flipper.yml`
 
 Preferred: **Releases** on this fork — grab `nibble-zero-flipper-companion-merged.bin` without unpacking an Actions zip.
 
-- **Actions → Build Nibble Zero Flipper Companion → Run workflow** with **Publish a GitHub Release** checked (default). Optional custom tag, or auto `meshcore-zero-YYYYMMDD-<sha>`.
-- Or push a tag matching `meshcore-zero-v*` / `nibble-zero-flipper-v*` (e.g. `meshcore-zero-v1.0.0`).
-- Flash **nibble-zero-flipper-companion-merged.bin** for a fresh board (`…-companion.bin` is app-only).
+A Release is published when:
+- someone pushes/merges to `nibble-zero-flipper` (updates rolling tag **`meshcore-zero-latest`**), or
+- **Actions → Build Nibble Zero Flipper Companion → Run workflow** with **Publish a GitHub Release** checked (default; optional custom tag, else auto `meshcore-zero-YYYYMMDD-<sha>`), or
+- a version tag matching `meshcore-zero-v*` / `nibble-zero-flipper-v*` is pushed.
+
+PR builds upload an artifact only (no Release). Flash **nibble-zero-flipper-companion-merged.bin** for a fresh board.
 
 ## Host battery (Flipper → radio OLED)
 
