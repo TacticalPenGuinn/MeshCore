@@ -1,7 +1,7 @@
 name: Build Nibble Zero Flipper Companion
 
 # Builds the Meshcore Zero / Flipper companion radio image and uploads
-# firmware-merged.bin for a fresh ESP32-S3 flash.
+# firmware-merged.bin (artifact always; GitHub Release on demand / tags).
 #
 # Env: nibble_zero_connect_companion_radio_ble_flipper_
 # Local equivalent: pio run -e nibble_zero_connect_companion_radio_ble_flipper_
@@ -9,17 +9,22 @@ name: Build Nibble Zero Flipper Companion
 
 on:
   workflow_dispatch:
+    inputs:
+      publish_release:
+        description: Publish a GitHub Release with the firmware bins
+        type: boolean
+        default: true
+      release_tag:
+        description: "Release tag (empty = meshcore-zero-YYYYMMDD-<shortsha>)"
+        type: string
+        required: false
+        default: ""
   push:
+    # No path filter: tag pushes must always run. Branch is product-specific.
     branches: [nibble-zero-flipper]
-    paths:
-      - 'src/**'
-      - 'examples/companion_radio/**'
-      - 'variants/nibble_zero_connect/**'
-      - 'platformio.ini'
-      - 'merge-bin.py'
-      - 'build.sh'
-      - '.github/actions/setup-build-environment/**'
-      - '.github/workflows/build-nibble-zero-flipper.yml'
+    tags:
+      - 'meshcore-zero-v*'
+      - 'nibble-zero-flipper-v*'
   pull_request:
     branches: [nibble-zero-flipper]
     paths:
@@ -31,6 +36,9 @@ on:
       - 'build.sh'
       - '.github/actions/setup-build-environment/**'
       - '.github/workflows/build-nibble-zero-flipper.yml'
+
+permissions:
+  contents: read
 
 jobs:
   build:
@@ -51,15 +59,76 @@ jobs:
           # merge-bin.py registers the mergebin target; needed for a full-flash image
           pio run -t mergebin -e "$ENV"
           mkdir -p out
-          cp ".pio/build/${ENV}/firmware-merged.bin" out/firmware-merged.bin
-          cp ".pio/build/${ENV}/firmware.bin" out/firmware.bin
+          # Clear names for Releases / downloads
+          cp ".pio/build/${ENV}/firmware-merged.bin" out/nibble-zero-flipper-companion-merged.bin
+          cp ".pio/build/${ENV}/firmware.bin" out/nibble-zero-flipper-companion.bin
+          # Keep short names in the Actions artifact zip too
+          cp out/nibble-zero-flipper-companion-merged.bin out/firmware-merged.bin
+          cp out/nibble-zero-flipper-companion.bin out/firmware.bin
           ls -la out
 
-      - name: Upload firmware-merged.bin
+      - name: Upload firmware artifact
         uses: actions/upload-artifact@v7
         with:
           name: nibble-zero-flipper-companion
           path: |
+            out/nibble-zero-flipper-companion-merged.bin
+            out/nibble-zero-flipper-companion.bin
             out/firmware-merged.bin
             out/firmware.bin
           if-no-files-found: error
+
+  release:
+    needs: build
+    runs-on: ubuntu-latest
+    # Branch pushes build artifacts only; Releases from dispatch or version tags
+    if: >
+      (github.event_name == 'workflow_dispatch' && inputs.publish_release) ||
+      (github.event_name == 'push' && startsWith(github.ref, 'refs/tags/'))
+    permissions:
+      contents: write
+    steps:
+      - name: Clone Repo
+        uses: actions/checkout@v6
+
+      - name: Download build artifact
+        uses: actions/download-artifact@v8
+        with:
+          name: nibble-zero-flipper-companion
+          path: out
+
+      - name: Resolve release tag and title
+        id: meta
+        run: |
+          set -euo pipefail
+          SHORT_SHA=$(git rev-parse --short HEAD)
+          if [[ "${GITHUB_REF}" == refs/tags/* ]]; then
+            TAG="${GITHUB_REF#refs/tags/}"
+          elif [[ -n "${{ inputs.release_tag }}" ]]; then
+            TAG="${{ inputs.release_tag }}"
+          else
+            TAG="meshcore-zero-$(date -u +%Y%m%d)-${SHORT_SHA}"
+          fi
+          echo "tag=${TAG}" >> "$GITHUB_OUTPUT"
+          echo "title=Meshcore Zero Flipper ${TAG}" >> "$GITHUB_OUTPUT"
+          ls -la out
+
+      - name: Publish GitHub Release
+        uses: softprops/action-gh-release@v3
+        with:
+          tag_name: ${{ steps.meta.outputs.tag }}
+          name: ${{ steps.meta.outputs.title }}
+          body: |
+            Nibble Zero / Flipper companion radio firmware (`nibble_zero_connect_companion_radio_ble_flipper_`).
+
+            - **nibble-zero-flipper-companion-merged.bin** — full flash image (use this for a fresh board)
+            - **nibble-zero-flipper-companion.bin** — app-only image
+
+            Built from commit `${{ github.sha }}` on `${{ github.ref_name }}`.
+            See `NIBBLE-ZERO-FLIPPER.md` for wiring and BLE PIN notes.
+          files: |
+            out/nibble-zero-flipper-companion-merged.bin
+            out/nibble-zero-flipper-companion.bin
+          draft: false
+          make_latest: true
+          fail_on_unmatched_files: true

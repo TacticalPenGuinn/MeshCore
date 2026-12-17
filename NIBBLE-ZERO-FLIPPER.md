@@ -18,9 +18,16 @@ pio run -t mergebin -e nibble_zero_connect_companion_radio_ble_flipper_
 
 Workflow: `.github/workflows/build-nibble-zero-flipper.yml`
 
-- Runs on pushes/PRs that touch this companion path (targeting `nibble-zero-flipper`), and via **Actions → Build Nibble Zero Flipper Companion → Run workflow**.
-- Artifact name: `nibble-zero-flipper-companion`
-- Download: open the completed run → **Artifacts** → download `nibble-zero-flipper-companion` → use `firmware-merged.bin` for a fresh flash (`firmware.bin` is the app-only image).
+- Runs on pushes to `nibble-zero-flipper`, on PRs into that branch (path-filtered), and via **Actions → Build Nibble Zero Flipper Companion → Run workflow**.
+- Artifact name: `nibble-zero-flipper-companion` (zip includes `firmware-merged.bin` and clearly named `nibble-zero-flipper-companion-merged.bin`).
+
+### Releases (easiest download)
+
+Preferred: **Releases** on this fork — grab `nibble-zero-flipper-companion-merged.bin` without unpacking an Actions zip.
+
+- **Actions → Build Nibble Zero Flipper Companion → Run workflow** with **Publish a GitHub Release** checked (default). Optional custom tag, or auto `meshcore-zero-YYYYMMDD-<sha>`.
+- Or push a tag matching `meshcore-zero-v*` / `nibble-zero-flipper-v*` (e.g. `meshcore-zero-v1.0.0`).
+- Flash **nibble-zero-flipper-companion-merged.bin** for a fresh board (`…-companion.bin` is app-only).
 
 ## Bluetooth PIN
 
