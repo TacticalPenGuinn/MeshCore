@@ -5,6 +5,7 @@
 #include <WiFi.h>
 #endif
 #include <Mesh.h>
+#include <helpers/HostBatteryState.h>
 
 #define CMD_APP_START                 1
 #define CMD_SEND_TXT_MSG              2
@@ -67,6 +68,7 @@
 #define CMD_SEND_RAW_PACKET           65
 #define CMD_RUN_CLI_COMMAND           66  // v14+
 #define CMD_PEEK_RECENT               67  // local: copy recent texts, do not dequeue
+#define CMD_SET_HOST_BATTERY          68  // host → radio: Flipper/phone battery % for OLED
 
 // Stats sub-types for CMD_GET_STATS
 #define STATS_TYPE_CORE               0
@@ -1434,6 +1436,20 @@ void MyMesh::handleCmdFrame(size_t len) {
     }
     out_frame[0] = RESP_CODE_NO_MORE_MESSAGES;
     _serial->writeFrameToSender(out_frame, 1);
+  } else if (cmd_frame[0] == CMD_SET_HOST_BATTERY && len >= 2) {
+    // Flipper (or other host) pushes its battery for the companion OLED.
+    // Radio does not invent %; UART has no disconnect sense — UI expires after HOST_BATTERY_FRESH_MS.
+    uint8_t pct = cmd_frame[1];
+    if (pct > 100) {
+      writeErrFrame(ERR_CODE_ILLEGAL_ARG);
+    } else {
+      uint16_t mv = 0;
+      if (len >= 4) {
+        memcpy(&mv, &cmd_frame[2], 2);
+      }
+      host_battery.set(pct, mv);
+      writeOKFrame();
+    }
   } else if (cmd_frame[0] == CMD_SYNC_NEXT_MESSAGE) {
     int out_len;
     if ((out_len = getFromOfflineQueue(out_frame)) > 0) {

@@ -1,5 +1,6 @@
 #include "UITask.h"
 #include <helpers/TxtDataHelpers.h>
+#include <helpers/HostBatteryState.h>
 #include "target.h"
 #include <time.h>
 #include <RTClib.h>
@@ -172,18 +173,24 @@ class HomeScreen : public UIScreen {
 #endif
 
   void renderBatteryIndicator(DisplayDriver& display, uint16_t batteryMilliVolts) {
-    // Convert millivolts to percentage
+    // Prefer host (Flipper) percent when fresh — radio does not invent it.
+    // Otherwise convert board millivolts to percentage.
 #ifndef BATT_MIN_MILLIVOLTS
   #define BATT_MIN_MILLIVOLTS 3000
 #endif
 #ifndef BATT_MAX_MILLIVOLTS
   #define BATT_MAX_MILLIVOLTS 4200
 #endif
-    const int minMilliVolts = BATT_MIN_MILLIVOLTS;
-    const int maxMilliVolts = BATT_MAX_MILLIVOLTS;
-    int batteryPercentage = ((batteryMilliVolts - minMilliVolts) * 100) / (maxMilliVolts - minMilliVolts);
-    if (batteryPercentage < 0) batteryPercentage = 0; // Clamp to 0%
-    if (batteryPercentage > 100) batteryPercentage = 100; // Clamp to 100%
+    int batteryPercentage;
+    if (host_battery.isFresh()) {
+      batteryPercentage = host_battery.getPercent();
+    } else {
+      const int minMilliVolts = BATT_MIN_MILLIVOLTS;
+      const int maxMilliVolts = BATT_MAX_MILLIVOLTS;
+      batteryPercentage = ((batteryMilliVolts - minMilliVolts) * 100) / (maxMilliVolts - minMilliVolts);
+      if (batteryPercentage < 0) batteryPercentage = 0; // Clamp to 0%
+      if (batteryPercentage > 100) batteryPercentage = 100; // Clamp to 100%
+    }
 
     // battery icon
     int iconWidth = 24;
@@ -1084,6 +1091,9 @@ bool UITask::isButtonPressed() const {
 }
 
 void UITask::loop() {
+  // UART cannot signal disconnect; drop Flipper battery when updates stop.
+  host_battery.expireIfStale();
+
   char c = 0;
 #if UI_HAS_JOYSTICK
   int ev = user_btn.check();

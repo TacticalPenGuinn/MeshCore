@@ -29,6 +29,23 @@ Preferred: **Releases** on this fork — grab `nibble-zero-flipper-companion-mer
 - Or push a tag matching `meshcore-zero-v*` / `nibble-zero-flipper-v*` (e.g. `meshcore-zero-v1.0.0`).
 - Flash **nibble-zero-flipper-companion-merged.bin** for a fresh board (`…-companion.bin` is app-only).
 
+## Host battery (Flipper → radio OLED)
+
+Nibble has no `PIN_VBAT_READ`, so the companion OLED would show empty if it only used the
+board ADC. Flipper pushes its battery over UART; the radio displays that value and does not
+invent a percentage.
+
+| | |
+|---|---|
+| Command | `CMD_SET_HOST_BATTERY` **68 (0x44)** |
+| Payload | `0x44`, percent `0–100`; optional millivolts as uint16 LE |
+| Response | `OK` (0x00) or `ERR` |
+| Freshness | Last host value is used for **90 seconds**; then UI falls back to board ADC |
+
+Framing is the normal companion serial frame (`<` + length LE16 + payload). Flipper should send
+periodically (about every 15–30s) and again after reconnect. Auto-shutdown still uses the board
+ADC only, never the host percent.
+
 ## Bluetooth PIN
 
 The env keeps -D BLE_PIN_CODE=123456, MeshCore's default. The companion code only starts the
@@ -50,5 +67,8 @@ display and the default 123456, the firmware picks a random PIN each session. Se
 - variants/nibble_zero_connect/platformio.ini: adds the nibble_zero_connect_companion_radio_ble_flipper_ env.
 - variants/nibble_zero_connect/target.cpp: enables the GPIO1 button pull-up.
 - examples/companion_radio/MyMesh.cpp, MyMesh.h: CMD_PEEK_RECENT (67) returns copies of the last 12 texts without draining the phone's offline queue.
+- examples/companion_radio/MyMesh.cpp: CMD_SET_HOST_BATTERY (68) stores Flipper/host battery % for the OLED.
+- src/helpers/HostBatteryState.{h,cpp}: freshness window for host battery (90s).
+- src/helpers/ui/companion-new/UITask.cpp: OLED prefers fresh host %; expires when updates stop.
 - src/helpers/BaseSerialInterface.h, src/helpers/MultiSerialInterface.h: writeFrameToSender() replies only on the interface (BLE or UART) that sent the request.
 - examples/companion_radio/main.cpp, src/helpers/ui/companion-new/UITask.cpp: optional BOOT_TITLE boot screen.
