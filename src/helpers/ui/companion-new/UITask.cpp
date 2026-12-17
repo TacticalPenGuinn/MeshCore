@@ -65,6 +65,16 @@ public:
     int logoWidth = 128;
     display.drawXbm((display.width() - logoWidth) / 2, 3, meshcore_logo, logoWidth, 13);
 
+#ifdef BOOT_TITLE
+    // Local name for this board. Other companion builds keep the website line.
+    display.setColor(UIColor::primary_txt);
+    display.setTextSize(1);
+    display.fillRect(20, 20, display.width() - 40, 1);
+    display.drawTextCentered(display.width() / 2, 24, BOOT_TITLE);
+    display.drawTextCentered(display.width() / 2, 38, _version_info);
+    display.setColor(UIColor::secondary_txt);
+    display.drawTextCentered(display.width() / 2, 50, _build_date);
+#else
     // meshcore website
     const char* website = "https://meshcore.io";
     display.setColor(UIColor::primary_txt);
@@ -81,6 +91,7 @@ public:
     display.setColor(UIColor::secondary_txt);
     display.setTextSize(1);
     display.drawTextCentered(display.width()/2, 48, _build_date);
+#endif
 
     return 1000;
   }

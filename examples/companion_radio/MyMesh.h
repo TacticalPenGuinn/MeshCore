@@ -197,6 +197,7 @@ private:
   void writeDisabledFrame();
   void writeContactRespFrame(uint8_t code, const ContactInfo &contact);
   void updateContactFromFrame(ContactInfo &contact, uint32_t& last_mod, const uint8_t *frame, int len);
+  void rememberRecent(const uint8_t frame[], int len);
   void addToOfflineQueue(const uint8_t frame[], int len);
   int getFromOfflineQueue(uint8_t frame[]);
   int getBlobByKey(const uint8_t key[], int key_len, uint8_t dest_buf[]) override { 
@@ -252,6 +253,10 @@ private:
   };
   int offline_queue_len;
   Frame offline_queue[OFFLINE_QUEUE_SIZE];
+  // Last texts kept after the phone drains offline_queue. Peek reads this and does not remove it.
+  static const int RECENT_KEEP = 12;
+  int recent_len;
+  Frame recent[RECENT_KEEP];
 
   struct AckTableEntry {
     unsigned long msg_sent;

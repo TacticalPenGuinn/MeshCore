@@ -18,5 +18,8 @@ public:
 
   virtual bool isWriteBusy() const = 0;
   virtual size_t writeFrame(const uint8_t src[], size_t len) = 0;
+  // Reply only to the interface that most recently delivered a frame.
+  // The default still writes to every interface.
+  virtual size_t writeFrameToSender(const uint8_t src[], size_t len) { return writeFrame(src, len); }
   virtual size_t checkRecvFrame(uint8_t dest[]) = 0;
 };

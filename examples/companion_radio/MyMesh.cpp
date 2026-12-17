@@ -66,6 +66,7 @@
 #define CMD_GET_DEFAULT_FLOOD_SCOPE   64
 #define CMD_SEND_RAW_PACKET           65
 #define CMD_RUN_CLI_COMMAND           66  // v14+
+#define CMD_PEEK_RECENT               67  // local: copy recent texts, do not dequeue
 
 // Stats sub-types for CMD_GET_STATS
 #define STATS_TYPE_CORE               0
@@ -222,7 +223,25 @@ bool MyMesh::Frame::isChannelMsg() const {
          buf[0] == RESP_CODE_CHANNEL_DATA_RECV;
 }
 
+static bool isTextFrame(const uint8_t* frame) {
+  uint8_t kind = frame[0];
+  return kind == RESP_CODE_CHANNEL_MSG_RECV || kind == RESP_CODE_CHANNEL_MSG_RECV_V3 ||
+         kind == RESP_CODE_CONTACT_MSG_RECV || kind == RESP_CODE_CONTACT_MSG_RECV_V3;
+}
+
+void MyMesh::rememberRecent(const uint8_t frame[], int len) {
+  if (!isTextFrame(frame) || len <= 0 || len > MAX_FRAME_SIZE) return;
+  if (recent_len == RECENT_KEEP) {
+    for (int i = 0; i < RECENT_KEEP - 1; i++) recent[i] = recent[i + 1];
+    recent_len--;
+  }
+  recent[recent_len].len = (uint8_t)len;
+  memcpy(recent[recent_len].buf, frame, len);
+  recent_len++;
+}
+
 void MyMesh::addToOfflineQueue(const uint8_t frame[], int len) {
+  rememberRecent(frame, len);
   if (offline_queue_len >= OFFLINE_QUEUE_SIZE) {
     MESH_DEBUG_PRINTLN("WARN: offline_queue is full!");
     int pos = 0;
@@ -891,6 +910,7 @@ MyMesh::MyMesh(mesh::Radio &radio, mesh::RNG &rng, mesh::RTCClock &rtc, SimpleMe
   _cli_rescue = false;
   cli_command[0] = 0;
   offline_queue_len = 0;
+  recent_len = 0;
   app_target_ver = 0;
   clearPendingReqs();
   next_ack_idx = 0;
@@ -1403,6 +1423,17 @@ void MyMesh::handleCmdFrame(size_t len) {
     } else {
       writeErrFrame(ERR_CODE_ILLEGAL_ARG);
     }
+  } else if (cmd_frame[0] == CMD_PEEK_RECENT) {
+    // Copy of the recent texts for a second client. CMD_SYNC_NEXT_MESSAGE still
+    // removes from offline_queue, so the phone can drain the same messages later.
+    uint8_t max_count = (len >= 2 && cmd_frame[1] > 0) ? cmd_frame[1] : RECENT_KEEP;
+    if (max_count > RECENT_KEEP) max_count = RECENT_KEEP;
+    int start = recent_len > max_count ? recent_len - max_count : 0;
+    for (int i = start; i < recent_len; i++) {
+      _serial->writeFrameToSender(recent[i].buf, recent[i].len);
+    }
+    out_frame[0] = RESP_CODE_NO_MORE_MESSAGES;
+    _serial->writeFrameToSender(out_frame, 1);
   } else if (cmd_frame[0] == CMD_SYNC_NEXT_MESSAGE) {
     int out_len;
     if ((out_len = getFromOfflineQueue(out_frame)) > 0) {

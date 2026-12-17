@@ -152,7 +152,13 @@ void setup() {
   #ifdef ST7789
     disp->setTextSize(2);
   #endif
+  #ifdef BOOT_TITLE
+    disp->setTextSize(1);
+    disp->drawTextCentered(disp->width() / 2, 18, BOOT_TITLE);
+    disp->drawTextCentered(disp->width() / 2, 34, "starting");
+  #else
     disp->drawTextCentered(disp->width() / 2, 28, "Loading...");
+  #endif
     disp->endFrame();
   }
 #endif

@@ -25,6 +25,7 @@ private:
   };
 
   bool _enabled = false;
+  BaseSerialInterface* _last_rx = nullptr;
   RegisteredInterface _interfaces[MAX_INTERFACES] = {};
 
 public:
@@ -177,6 +178,12 @@ public:
     return allSuccessful ? len : 0; 
   }
 
+  size_t writeFrameToSender(const uint8_t src[], size_t len) override {
+    if(!_enabled || len == 0) return 0;
+    if(_last_rx && _last_rx->isEnabled()) return _last_rx->writeFrame(src, len);
+    return writeFrame(src, len);
+  }
+
   size_t checkRecvFrame(uint8_t dest[]) override {
     // don't read when disabled
     if(!_enabled){
@@ -188,6 +195,7 @@ public:
       if(iface.instance && iface.instance->isEnabled()){
         size_t frameSize = iface.instance->checkRecvFrame(dest);
         if(frameSize > 0){
+          _last_rx = iface.instance;
           return frameSize; 
         }
       }

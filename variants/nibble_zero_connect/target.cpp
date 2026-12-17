@@ -13,7 +13,9 @@ SensorManager sensors;
 
 #ifdef DISPLAY_CLASS
   DISPLAY_CLASS display;
-  MomentaryButton user_btn(PIN_USER_BTN, 1000, true);
+  // Active-low button on GPIO1. The internal pull-up (4th arg) keeps a
+  // floating input from looking like a held button and dropping into CLI rescue at boot.
+  MomentaryButton user_btn(PIN_USER_BTN, 1000, true, true);
   UITask ui_task(&board, &display);
 #endif
 
