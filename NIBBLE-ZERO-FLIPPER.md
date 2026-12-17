@@ -11,8 +11,16 @@ Seeed Wio-SX1262) that also speaks the companion protocol over the Flipper Zero 
 
 The merged image for a fresh flash is written to
 .pio/build/nibble_zero_connect_companion_radio_ble_flipper_/firmware-merged.bin
-(merge-bin.py runs as a post-build step). To merge explicitly:
+(merge-bin.py registers the mergebin target). To merge explicitly:
 pio run -t mergebin -e nibble_zero_connect_companion_radio_ble_flipper_
+
+## GitHub Actions (no local PlatformIO)
+
+Workflow: `.github/workflows/build-nibble-zero-flipper.yml`
+
+- Runs on pushes/PRs that touch this companion path (targeting `nibble-zero-flipper`), and via **Actions → Build Nibble Zero Flipper Companion → Run workflow**.
+- Artifact name: `nibble-zero-flipper-companion`
+- Download: open the completed run → **Artifacts** → download `nibble-zero-flipper-companion` → use `firmware-merged.bin` for a fresh flash (`firmware.bin` is the app-only image).
 
 ## Bluetooth PIN
 
