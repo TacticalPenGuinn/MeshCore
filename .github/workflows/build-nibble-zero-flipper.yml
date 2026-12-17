@@ -1,0 +1,65 @@
+name: Build Nibble Zero Flipper Companion
+
+# Builds the Meshcore Zero / Flipper companion radio image and uploads
+# firmware-merged.bin for a fresh ESP32-S3 flash.
+#
+# Env: nibble_zero_connect_companion_radio_ble_flipper_
+# Local equivalent: pio run -e nibble_zero_connect_companion_radio_ble_flipper_
+#   then mergebin (see NIBBLE-ZERO-FLIPPER.md)
+
+on:
+  workflow_dispatch:
+  push:
+    branches: [nibble-zero-flipper]
+    paths:
+      - 'src/**'
+      - 'examples/companion_radio/**'
+      - 'variants/nibble_zero_connect/**'
+      - 'platformio.ini'
+      - 'merge-bin.py'
+      - 'build.sh'
+      - '.github/actions/setup-build-environment/**'
+      - '.github/workflows/build-nibble-zero-flipper.yml'
+  pull_request:
+    branches: [nibble-zero-flipper]
+    paths:
+      - 'src/**'
+      - 'examples/companion_radio/**'
+      - 'variants/nibble_zero_connect/**'
+      - 'platformio.ini'
+      - 'merge-bin.py'
+      - 'build.sh'
+      - '.github/actions/setup-build-environment/**'
+      - '.github/workflows/build-nibble-zero-flipper.yml'
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Clone Repo
+        uses: actions/checkout@v6
+
+      - name: Setup Build Environment
+        uses: ./.github/actions/setup-build-environment
+
+      - name: Build Flipper companion radio
+        env:
+          FIRMWARE_VERSION: ${{ env.GIT_TAG_VERSION }}
+        run: |
+          ENV=nibble_zero_connect_companion_radio_ble_flipper_
+          pio run -e "$ENV"
+          # merge-bin.py registers the mergebin target; needed for a full-flash image
+          pio run -t mergebin -e "$ENV"
+          mkdir -p out
+          cp ".pio/build/${ENV}/firmware-merged.bin" out/firmware-merged.bin
+          cp ".pio/build/${ENV}/firmware.bin" out/firmware.bin
+          ls -la out
+
+      - name: Upload firmware-merged.bin
+        uses: actions/upload-artifact@v7
+        with:
+          name: nibble-zero-flipper-companion
+          path: |
+            out/firmware-merged.bin
+            out/firmware.bin
+          if-no-files-found: error
